@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mattelsa — NFT Drops (Simulación local)</title>
+  <meta name="description" content="Demo local: NFT VIP, prendas digitales, descuentos, experiencias y coleccionables edición limitada. Simulación sin blockchain.">
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --muted:#9aa7b2; --accent:#f6b042; --accent-2:#ff6b6b; --glass: rgba(255,255,255,0.04);
+      --glass-2: rgba(255,255,255,0.02);
+      --white:#f8fafc; --radius:12px; --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Monaco, monospace;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial;color:var(--white);background:linear-gradient(180deg,#081021 0%, #071226 60%);-webkit-font-smoothing:antialiased}
+    header{display:flex;align-items:center;gap:16px;padding:22px;}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;font-weight:700;color:#081021}
+    h1{margin:0;font-size:18px}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+    .wrap{padding:18px;max-width:1100px;margin:0 auto}
+    .controls{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+    .card{background:linear-gradient(180deg,var(--card), rgba(11,18,32,0.8));padding:14px;border-radius:var(--radius);border:1px solid rgba(255,255,255,0.03)}
+    .search, select, input[type=number]{padding:8px 10px;border-radius:8px;background:var(--glass);border:1px solid rgba(255,255,255,0.03);color:var(--white)}
+
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+    @media (max-width:920px){.grid{grid-template-columns:repeat(2,1fr)}}
+    @media (max-width:640px){.grid{grid-template-columns:1fr}}
+
+    .nft{display:flex;flex-direction:column;gap:10px}
+    .nft-thumb{height:200px;background:linear-gradient(120deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));border-radius:10px;display:flex;align-items:flex-end;padding:12px}
+    .nft-title{font-weight:600}
+    .meta{color:var(--muted);font-size:12px}
+    .actions{display:flex;gap:8px}
+    button{background:var(--accent);border:none;color:#081021;padding:8px 10px;border-radius:8px;cursor:pointer;font-weight:600}
+    button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--white)}
+    .pill{background:var(--glass-2);padding:6px 8px;border-radius:999px;font-size:12px;color:var(--muted)}
+
+    .badge-vip{background:linear-gradient(90deg,#ffd166,#ff6b6b);color:#081021;padding:6px 8px;border-radius:8px;font-weight:700}
+
+    .wallet{display:flex;gap:10px;align-items:center}
+    .wallet .addr{font-family:var(--mono);font-size:12px;background:var(--glass);padding:6px 8px;border-radius:8px}
+
+    footer{padding:18px;color:var(--muted);font-size:13px;text-align:center}
+
+    /* modal */
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:20px}
+    .modal.show{display:flex}
+    .modal .panel{width:100%;max-width:740px;background:linear-gradient(180deg,#071226,#07192b);padding:18px;border-radius:12px;border:1px solid rgba(255,255,255,0.03)}
+
+    .gallery{display:flex;gap:10px;flex-wrap:wrap}
+    .tag{font-size:12px;padding:4px 8px;border-radius:8px;background:var(--glass);color:var(--muted)}
+
+    .limited{box-shadow:0 8px 30px rgba(255,107,107,0.06);}
+    .minted{opacity:0.6}
+
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">M</div>
+      <div>
+        <h1>Mattelsa — NFT Drops (Simulación)</h1>
+        <p class="lead">Acceso VIP, prendas digitales para avatares, descuentos exclusivos y coleccionables edición limitada — demo 100% local.</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="controls">
+      <div class="card" style="display:flex;align-items:center;gap:10px">
+        <div class="wallet">
+          <div>
+            <div class="pill">Monedero local</div>
+            <div style="margin-top:6px">
+              <button onclick="createWallet()">Crear / Reset wallet</button>
+              <button class="ghost" onclick="importDemoWallet()">Cargar demo</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex;gap:8px;align-items:center">
+        <input id="search" class="search" placeholder="Buscar colección, prenda o tag" oninput="renderCatalog()" />
+        <select id="filterType" onchange="renderCatalog()">
+          <option value="all">Todas las categorías</option>
+          <option value="vip">VIP (acceso)</option>
+          <option value="garment">Prendas digitales</option>
+          <option value="discount">Descuentos</option>
+          <option value="xp">Experiencias</option>
+          <option value="limited">Edición limitada</option>
+        </select>
+        <button class="ghost" onclick="exportState()">Exportar JSON</button>
+      </div>
+
+      <div class="card" style="flex:1;display:flex;justify-content:flex-end;align-items:center">
+        <div style="text-align:right">
+          <div id="walletName" style="font-weight:600">No wallet</div>
+          <div class="meta">ID: <span id="walletId" class="pill">—</span></div>
+        </div>
+      </div>
+    </div>
+
+    <section style="margin-top:12px">
+      <h2 style="margin:0 0 10px 0">Colecciones disponibles</h2>
+      <div class="grid" id="catalog"></div>
+    </section>
+
+    <section style="margin-top:18px">
+      <h3 style="margin-bottom:8px">Galería / Vitrina</h3>
+      <div class="card">
+        <div id="showcase" class="gallery"></div>
+      </div>
+    </section>
+
+    <details style="margin-top:12px" class="card">
+      <summary style="cursor:pointer">Cómo usar (resumen)</summary>
+      <div style="margin-top:10px;color:var(--muted)">
+        <ol>
+          <li>Crea o importa la wallet (local).</li>
+          <li>Explora las colecciones. Haz click en "Mint" para adquirir (simulado).</li>
+          <li>Los NFTs VIP habilitan acceso a secciones especiales del sitio (simulado).</li>
+          <li>Prendas digitales generan un paquete JSON que podrías integrar en un avatar.</li>
+          <li>Descuentos y experiencias quedan en tu wallet como tokens canjeables.</li>
+        </ol>
+      </div>
+    </details>
+
+  </main>
+
+  <div id="modal" class="modal" aria-hidden="true">
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <strong id="modalTitle">Detalle NFT</strong>
+        <div><button class="ghost" onclick="closeModal()">Cerrar</button></div>
+      </div>
+      <div id="modalBody" style="color:var(--muted)"></div>
+    </div>
+  </div>
+
+  <footer>
+    <small>Simulación educativa — no conecta a red real. Usa datos ficticios. Hecho para demos y aulas.</small>
+  </footer>
+
+<script>
+// ------------------ Datos de catálogo (ejemplos) ------------------
+const CATALOG = [
+  { id:'VIP-001', title:'VIP Season Pass', type:'vip', supply:50, price:0, desc:'Acceso anticipado a drops, eventos privados y prioridad en talles.', imgColor:'#ffd166', perks:['Acceso eventos','Priority checkout','Badge VIP'] },
+  { id:'GARM-001', title:'Bomber Jacket (Digital)', type:'garment', supply:200, price:1, desc:'Bomber jacket para avatar (png + metadata). Tallas virtuales incluidas.', imgColor:'#6a8cff', attrs:{layer:'torso', compatibles:['VTuber','Sandbox'] } },
+  { id:'GARM-002', title:'Cap Snapback (Digital)', type:'garment', supply:500, price:0.2, desc:'Gorra snapback para avatares y filtros AR.', imgColor:'#9b5de5', attrs:{layer:'head'} },
+  { id:'DISC-001', title:'10% Descuento tienda', type:'discount', supply:1000, price:0, desc:'Cupón 10% aplicable en compra de prendas físicas en la web.', imgColor:'#00bb88', voucher:{codePrefix:'MATT-D10', validUntil:'2026-12-31'} },
+  { id:'XP-001', title:'Meet & Greet (Experiencia)', type:'xp', supply:100, price:0, desc:'Meet & Greet virtual con el equipo de diseño, cupos limitados.', imgColor:'#ff6b6b', perks:['Video call','Q&A','Gift pack'] },
+  { id:'LTD-001', title:'Collector Tee — EDICIÓN LIMITADA', type:'limited', supply:50, price:2, desc:'Camiseta coleccionista con estampado exclusivo. 50 unidades.', imgColor:'#ffd6a5', limited:true }
+];
+
+// ------------------ Estado local ------------------
+const LSK = 'mattel_nft_demo_v1';
+let state = { wallet:null, items:[], minted:{} };
+
+function saveState(){ localStorage.setItem(LSK, JSON.stringify(state)); }
+function loadState(){ const r = localStorage.getItem(LSK); if(r){ try{ state = JSON.parse(r); }catch(e){ console.warn(e); } } }
+
+// ------------------ Utilidades ------------------
+function uid(len=8){ return Math.random().toString(36).slice(2,2+len).toUpperCase(); }
+async function sha256hex(str){ const d = new TextEncoder().encode(str); const h = await crypto.subtle.digest('SHA-256', d); return Array.from(new Uint8Array(h)).map(b=>b.toString(16).padStart(2,'0')).join(''); }
+
+// ------------------ Wallet (simulación) ------------------
+function createWallet(){ state.wallet = { id: 'WAL-'+uid(6), name: 'Usuario Demo', balance: 5.0, inventory: [] }; saveState(); renderUI(); alert('Wallet creada (local) — ID: '+state.wallet.id); }
+
+function importDemoWallet(){ state.wallet = { id: 'WAL-DEMO01', name:'Mattelsa Demo', balance: 10.0, inventory: [] }; saveState(); renderUI(); }
+
+function ensureWallet(){ if(!state.wallet){ if(confirm('No hay wallet. Crear una wallet demo local?')) createWallet(); return !!state.wallet; } return true; }
+
+// ------------------ Catalog / Render ------------------
+function formatPrice(p){ return p? p + ' M$' : 'Gratis'; }
+
+function renderCatalog(){ loadState(); const q = document.getElementById('search').value.toLowerCase(); const f = document.getElementById('filterType').value; const cont = document.getElementById('catalog');
+  const items = CATALOG.filter(it=> (f==='all' || it.type===f) && (q==='' || (it.title+it.desc+it.type).toLowerCase().includes(q)) );
+  cont.innerHTML = items.map(it=>`<div class="card nft">
+      <div class="nft-thumb" style="background:${it.imgColor}">
+        <div style="color:rgba(0,0,0,0.7);font-weight:800;padding:8px;border-radius:8px;background:rgba(255,255,255,0.6)">${it.type.toUpperCase()}</div>
+      </div>
+      <div>
+        <div class="nft-title">${it.title} ${it.limited?'<span class="tag">LIMITED</span>':''}</div>
+        <div class="meta">${it.desc}</div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="display:flex;flex-direction:column">
+          <span class="pill">Supply: ${it.supply}</span>
+          <span style="margin-top:6px" class="meta">${formatPrice(it.price)}</span>
+        </div>
+        <div class="actions">
+          <button onclick="openDetail('${it.id}')">Ver</button>
+          <button class="ghost" onclick="mintItem('${it.id}')">Mint</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function renderShowcase(){ const sc = document.getElementById('showcase'); sc.innerHTML = CATALOG.map(it=>{
+  const minted = state.minted[it.id]||0;
+  const soldOut = minted >= it.supply;
+  return `<div class="card" style="width:220px">
+    <div style="height:120px;background:${it.imgColor};border-radius:8px;margin-bottom:8px;display:flex;align-items:flex-end;padding:8px;color:#081021;font-weight:700">${it.title}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <div class="meta">${it.type.toUpperCase()}</div>
+        <div style="font-weight:700">${it.limited?'<span class="tag">Edición</span>':''}</div>
+      </div>
+      <div>
+        <div class="meta">${minted} / ${it.supply}</div>
+      </div>
+    </div>
+  </div>`;
+}).join(''); }
+
+// ------------------ Modal ------------------
+function openModal(html){ document.getElementById('modalBody').innerHTML = html; document.getElementById('modal').classList.add('show'); document.getElementById('modal').setAttribute('aria-hidden','false'); }
+function closeModal(){ document.getElementById('modal').classList.remove('show'); document.getElementById('modal').setAttribute('aria-hidden','true'); }
+
+function openDetail(id){ const it = CATALOG.find(x=>x.id===id); if(!it) return; const minted = state.minted[it.id]||0; const soldOut = minted >= it.supply; let html = `<div style="display:flex;gap:12px;align-items:flex-start">
+  <div style="width:180px;height:180px;background:${it.imgColor};border-radius:8px"></div>
+  <div style="flex:1">
+    <h3 style="margin:0">${it.title} ${it.limited?'<span class="badge-vip">LIMITED</span>':''}</h3>
+    <p class="meta">${it.desc}</p>
+    <p class="meta">Supply: ${minted} / ${it.supply}</p>
+    <div style="margin-top:12px;display:flex;gap:8px">`; 
+  html += `<button onclick="mintItem('${it.id}')" ${soldOut?'disabled':''}>Mint</button>`;
+  html += `<button class="ghost" onclick="sharePreview('${it.id}')">Compartir</button>`;
+  html += `</div></div></div>`;
+  openModal(html);
+}
+
+// ------------------ Mint / Claim Logic ------------------
+async function mintItem(id){ if(!ensureWallet()) return; const it = CATALOG.find(x=>x.id===id); if(!it) return; const minted = state.minted[id]||0; if(minted>=it.supply){ alert('Agotado'); return; }
+  // Precio simulado
+  if(it.price && state.wallet.balance < it.price){ alert('Saldo insuficiente'); return; }
+  // VIP gating: algunos items solo si wallet tiene VIP
+  if(it.type==='vip' && (state.wallet.inventory||[]).some(t=>t.type==='vip') && false){ /* ejemplo de chequeo */ }
+
+  if(it.price) state.wallet.balance -= it.price;
+  // generar token local
+  const token = { tokenId: id + '-' + uid(6), itemId:id, owner:state.wallet.id, ts: new Date().toISOString() };
+  // metadatos
+  token.metadata = { title:it.title, desc:it.desc, imgColor:it.imgColor, perks: it.perks||null };
+
+  // huella (hash) para trazabilidad
+  token.hash = await sha256hex(JSON.stringify(token.metadata) + token.tokenId + token.ts);
+
+  // guardar
+  state.wallet.inventory.push(token);
+  state.items.push(token);
+  state.minted[id] = minted + 1;
+  saveState(); renderUI(); alert('Mint OK — Token: '+token.tokenId);
+}
+
+// ------------------ Compartir / Descuentos / Canje ------------------
+function sharePreview(id){ const it = CATALOG.find(x=>x.id===id); if(!it) return; const preview = { id: it.id, title: it.title, desc: it.desc, imgColor: it.imgColor, sample:'demo' }; const blob = new Blob([JSON.stringify(preview,null,2)],{type:'application/json'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download = it.id + '-preview.json'; a.click(); URL.revokeObjectURL(url); }
+
+function redeemDiscount(tokenId){ // busca voucher en inventory
+  const t = state.wallet.inventory.find(x=>x.tokenId===tokenId && x.itemId.startsWith('DISC')); if(!t){ alert('Token de descuento no encontrado.'); return; }
+  // simular canje
+  const code = (t.metadata?.voucher?.codePrefix || 'MATT-D') + '-' + uid(4);
+  alert('Código de descuento generado: '+code + '\nVálido hasta: ' + (t.metadata?.voucher?.validUntil||'fecha límite'));
+}
+
+// ------------------ Export / Import ------------------
+function exportState(){ const blob = new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download = 'mattel-demo-state.json'; a.click(); URL.revokeObjectURL(url); }
+
+function importState(file){ const r = new FileReader(); r.onload = e => { try{ state = JSON.parse(e.target.result); saveState(); renderUI(); alert('Estado importado.'); }catch(err){alert('Error importando');} }; r.readAsText(file); }
+
+// ------------------ UI / Init ------------------
+function renderUI(){ loadState(); document.getElementById('walletName').textContent = state.wallet? state.wallet.name : 'No wallet'; document.getElementById('walletId').textContent = state.wallet? state.wallet.id : '—'; renderCatalog(); renderShowcase(); }
+
+// bootstrap
+loadState(); renderUI();
+
+// expose drag & drop import
+window.addEventListener('paste', (e)=>{ try{ const txt = e.clipboardData.getData('text'); if(txt && txt.trim().startsWith('{')){ state = JSON.parse(txt); saveState(); renderUI(); alert('Estado pegado desde portapapeles.'); } }catch(err){} });
+
+</script>
+</body>
+</html>
